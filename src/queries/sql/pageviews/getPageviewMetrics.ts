@@ -50,8 +50,7 @@ async function relationalQuery(
   let entryExitQuery = '';
   let excludeDomain = '';
   if (column === 'referrer_domain') {
-    excludeDomain = `and website_event.referrer_domain != regexp_replace(website_event.hostname, '^www.', '')
-      and website_event.referrer_domain != ''`;
+    excludeDomain = `and (website_event.referrer_domain is null or website_event.referrer_domain = '' or website_event.referrer_domain != regexp_replace(coalesce(website_event.hostname, ''), '^www.', ''))`;
   }
 
   if (type === 'entry' || type === 'exit') {
@@ -78,7 +77,11 @@ async function relationalQuery(
   const selectColumn =
     type === 'fullPath'
       ? `case when website_event.url_query != '' then website_event.url_path || '?' || website_event.url_query else website_event.url_path end`
-      : column;
+      : column === 'referrer_domain'
+        ? `coalesce(nullif(website_event.referrer_domain, ''), '(direct)')`
+        : column;
+
+  const notEmptyClause = column === 'referrer_domain' ? '' : `and ${column} != ''`;
 
   return rawQuery(
     `
@@ -92,7 +95,7 @@ async function relationalQuery(
     where website_event.website_id = {{websiteId::uuid}}
       and website_event.created_at between {{startDate}} and {{endDate}}
       and website_event.event_type NOT IN (2, 5)
-      and ${column} != ''
+      ${notEmptyClause}
       ${excludeDomain}
       ${fullPathSearchQuery}
       ${filterQuery}
@@ -134,7 +137,8 @@ async function clickhouseQuery(
     let selectColumn = column;
 
     if (column === 'referrer_domain') {
-      excludeDomain = `and referrer_domain != hostname and referrer_domain != ''`;
+      excludeDomain = `and (referrer_domain = '' or referrer_domain != hostname)`;
+      selectColumn = `if(referrer_domain != '', referrer_domain, '(direct)')`;
     }
 
     if (type === 'entry' || type === 'exit') {
@@ -157,6 +161,8 @@ async function clickhouseQuery(
       selectColumn = `if(url_query != '', concat(url_path, '?', url_query), url_path)`;
     }
 
+    const notEmptyClause = column === 'referrer_domain' ? '' : `and ${column} != ''`;
+
     sql = `
     select ${selectColumn} x,
       uniq(website_event.session_id) as y
@@ -167,7 +173,7 @@ async function clickhouseQuery(
     where website_id = {websiteId:UUID}
       and created_at between {startDate:DateTime64} and {endDate:DateTime64}
       and event_type NOT IN (2, 5)
-      and ${column} != ''
+      ${notEmptyClause}
       ${excludeDomain}
       ${fullPathSearchQuery}
       ${filterQuery}
@@ -232,6 +238,12 @@ async function clickhouseQuery(
 function getPageviewColumn(type: string) {
   if (type === 'fullPath') {
     return 'url_path';
+  }
+  if (type === 'url' || type === 'page' || type === 'pages') {
+    return 'url_path';
+  }
+  if (type === 'source' || type === 'sources') {
+    return 'referrer_domain';
   }
 
   return FILTER_COLUMNS[type] || type;

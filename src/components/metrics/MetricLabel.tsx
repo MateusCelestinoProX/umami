@@ -180,14 +180,15 @@ function DeviceMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
 function ReferrerMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
   const { t, labels } = useMessages();
   const { label } = data;
+  const isDirect = label === '(direct)' || !label;
 
   return (
     <FilterLink
       type="referrer"
       value={label}
-      externalUrl={`https://${label}`}
+      externalUrl={isDirect ? null : `https://${label}`}
       label={!label ? t(labels.none) : decodePunycodeDomain(label)}
-      icon={<Favicon domain={label} />}
+      icon={isDirect ? null : <Favicon domain={label} />}
     />
   );
 }

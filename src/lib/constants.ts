@@ -40,10 +40,14 @@ export const UNIT_TYPES = ['year', 'month', 'hour', 'day', 'minute'];
 
 export const EVENT_COLUMNS = [
   'path',
+  'url',
+  'page',
   'fullPath',
   'entry',
   'exit',
   'referrer',
+  'source',
+  'sources',
   'domain',
   'title',
   'query',
@@ -76,9 +80,13 @@ export const SEGMENT_TYPES = {
 
 export const FILTER_COLUMNS = {
   path: 'url_path',
+  url: 'url_path',
+  page: 'url_path',
   entry: 'url_path',
   exit: 'url_path',
   referrer: 'referrer_domain',
+  source: 'referrer_domain',
+  sources: 'referrer_domain',
   domain: 'referrer_domain',
   hostname: 'hostname',
   distinctId: 'distinct_id',

@@ -45,7 +45,14 @@ export async function GET(
     return unauthorized();
   }
 
-  const { type, limit, offset, search } = query;
+  let { type, limit, offset, search } = query;
+
+  if (type === 'url' || type === 'page' || type === 'pages') {
+    type = 'path';
+  } else if (type === 'sources' || type === 'source') {
+    type = 'referrer';
+  }
+
   const filters = await getQueryFilters(query, websiteId);
 
   if (search) {
